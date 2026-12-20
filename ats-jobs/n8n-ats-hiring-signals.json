@@ -1,0 +1,122 @@
+{
+  "name": "Daily ATS Hiring Signal Monitor \u2014 Greenhouse, Lever & Ashby (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Weekday 9 AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/dataforge-apis~ats-jobs-extractor/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "YOUR_APIFY_API_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"companies\": [\n    \"stripe\",\n    \"https://boards.greenhouse.io/figma\",\n    \"https://jobs.ashbyhq.com/linear\"\n  ],\n  \"keyword\": \"\",\n  \"maxJobsPerCompany\": 20\n}",
+        "options": {}
+      },
+      "id": "apify-ats-2",
+      "name": "Fetch ATS Job Boards",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Group open roles by company into a compact Slack hiring-signal digest\nconst byCompany = {};\nfor (const item of items) {\n  const job = item.json;\n  const company = job.company || job.companyName || job.board || job.ats || 'Company';\n  if (!byCompany[company]) byCompany[company] = [];\n  const title = job.title || job.jobTitle || job.name || 'Untitled role';\n  const dept = job.department || job.team || '';\n  const url = job.url || job.jobUrl || job.applyUrl || '';\n  const suffix = dept ? ` [${dept}]` : '';\n  const link = url ? ` \u2014 ${url}` : '';\n  byCompany[company].push(`\u2022 ${title}${suffix}${link}`);\n}\nconst sections = Object.entries(byCompany).map(([company, roles]) => {\n  const preview = roles.slice(0, 5).join('\\n');\n  return `*${company}* (${roles.length} matching roles)\\n${preview}`;\n});\nreturn [{ json: { summary: sections.join('\\n\\n') || 'No matching roles found.' } }];"
+      },
+      "id": "format-digest-3",
+      "name": "Build Hiring Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"Daily ATS Hiring Signal Snapshot:\\n\\n\" + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "send-alert-4",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Weekday 9 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch ATS Job Boards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch ATS Job Boards": {
+      "main": [
+        [
+          {
+            "node": "Build Hiring Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Hiring Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

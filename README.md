@@ -31,3 +31,4 @@ python sec-edgar/run_sec_edgar.py
 
 - **SEC EDGAR Filings:** `sec-edgar/run_sec_edgar.py` & `sec-edgar/n8n-sec-edgar-daily-alert.json`
 - **Shopify Store Intel:** `shopify-intel/run_shopify_intel.py` & `shopify-intel/n8n-shopify-competitor-tracker.json`
+- **ATS Job Board Extractor:** `ats-jobs/run_ats_jobs.py` & `ats-jobs/n8n-ats-hiring-signals.json`
