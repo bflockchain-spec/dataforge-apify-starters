@@ -26,3 +26,8 @@ python sec-edgar/run_sec_edgar.py
 2. Select `sec-edgar/n8n-sec-edgar-daily-alert.json`.
 3. Replace `YOUR_APIFY_API_TOKEN` in the **Fetch SEC EDGAR Filings** node and add your Slack/Discord/Teams webhook URL.
 4. Click **Test Workflow**, then toggle **Active**.
+
+## Included Starters & n8n Templates
+
+- **SEC EDGAR Filings:** `sec-edgar/run_sec_edgar.py` & `sec-edgar/n8n-sec-edgar-daily-alert.json`
+- **Shopify Store Intel:** `shopify-intel/run_shopify_intel.py` & `shopify-intel/n8n-shopify-competitor-tracker.json`

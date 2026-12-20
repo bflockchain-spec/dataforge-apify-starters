@@ -1,0 +1,122 @@
+{
+  "name": "Weekly Shopify Competitor Product & Price Tracker (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Monday 9 AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/dataforge-apis~shopify-store-intel/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "YOUR_APIFY_API_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"storeUrls\": [\n    \"https://www.allbirds.com\",\n    \"https://www.brooklinen.com\"\n  ],\n  \"keyword\": \"\",\n  \"maxProductsPerStore\": 25\n}",
+        "options": {}
+      },
+      "id": "apify-shopify-2",
+      "name": "Fetch Shopify Catalogs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build a compact weekly digest grouped by store\nconst byStore = {};\nfor (const item of items) {\n  const p = item.json;\n  const store = p.storeUrl || p.store || p.vendor || 'Shopify Store';\n  if (!byStore[store]) byStore[store] = [];\n  const price = p.price ?? p.minPrice ?? '';\n  byStore[store].push(`\u2022 ${p.title || 'Untitled'} (${price})`);\n}\nconst lines = Object.entries(byStore).map(([store, list]) => {\n  const preview = list.slice(0, 5).join('\\n');\n  return `*${store}* (${list.length} products)\\n${preview}`;\n});\nreturn [{ json: { summary: lines.join('\\n\\n') } }];"
+      },
+      "id": "format-digest-3",
+      "name": "Build Weekly Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"Weekly Shopify Competitor Snapshot:\\n\\n{{ $json.summary }}\"\n}",
+        "options": {}
+      },
+      "id": "send-alert-4",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Monday 9 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Shopify Catalogs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Shopify Catalogs": {
+      "main": [
+        [
+          {
+            "node": "Build Weekly Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Weekly Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
