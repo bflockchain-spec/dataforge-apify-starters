@@ -1,0 +1,224 @@
+{
+  "name": "Weekly B2B Domain & Contact Enrichment to Slack (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow helps SDR, RevOps, and partnership teams enrich target company domains with published contact emails, social links, and site metadata. Every Monday at 10:00, it reads your domains from Set Domain Parameters, calls the DataForge APIs B2B Site Intel Actor on Apify, separates domain error records from valid results, and posts one compact summary to Slack. If no domains return data and no errors occur, the run stops quietly.\n\n### Setup\n1. Open **Post to B2B Site Intel API**, choose **Generic Credential Type \u2192 Header Auth**, and add a credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. Open **Set Domain Parameters** and enter comma-separated domains in `domains`, `maxSubpages` (0 = homepage only, up to 5), and your `slackWebhookUrl`.\n3. Test-run the workflow and verify the Slack message before activating.\n\n### Customization\nRaise `maxSubpages` up to 5 to inspect pricing, about, and contact pages, or lower it to 0 for fast homepage-only scans. Swap **Alert by Slack API Post** for HubSpot, Airtable, or Google Sheets to feed your outbound pipeline.",
+        "height": 600,
+        "width": 490
+      },
+      "id": "sticky-overview-1",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -340,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & domain settings\nRuns Monday at 10:00 and holds your editable domain list, subpage crawl depth (0\u20135), and Slack webhook placeholder.",
+        "height": 320,
+        "width": 470,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Sticky Note - Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        190,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Enrich & format domains\nCalls the Apify B2B Site Intel Actor via Header Auth, separates domain errors from valid profiles, and formats contact signals.",
+        "height": 320,
+        "width": 470,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Sticky Note - Fetch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        710,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Send Slack digest\nPosts one summary message per run (up to 10 domains). Stops quietly when nothing matches.",
+        "height": 320,
+        "width": 360,
+        "color": 7
+      },
+      "id": "sticky-sec-3",
+      "name": "Sticky Note - Alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1230,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Monday 10 AM Start",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-domains",
+              "name": "domains",
+              "value": "stripe.com,linear.app",
+              "type": "string"
+            },
+            {
+              "id": "cfg-max-subpages",
+              "name": "maxSubpages",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "cfg-slack-url",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE_ME/REPLACE_ME/REPLACE_ME",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "config-set-2",
+      "name": "Set Domain Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/dataforge-apis~b2b-site-intel/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: String($('Set Domain Parameters').first().json.domains || '').split(',').map(s => s.trim()).filter(Boolean), maxSubpages: Math.min(5, Math.max(0, $('Set Domain Parameters').first().json.maxSubpages === '' || $('Set Domain Parameters').first().json.maxSubpages == null ? 3 : Number($('Set Domain Parameters').first().json.maxSubpages) || 0)) }) }}",
+        "options": {}
+      },
+      "id": "apify-b2b-3",
+      "name": "Post to B2B Site Intel API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const enriched = [];\nconst errors = [];\n\nfor (const item of $input.all()) {\n  const d = item.json || {};\n  if (d.status === 'error' || d.error || d.errorMessage) {\n    errors.push(`\u2022 ${d.domain || d.url || d.company || 'Domain'}: ${d.errorMessage || d.error || 'fetch failed'}`);\n    continue;\n  }\n  const host = d.domain || d.url || d.company || '';\n  const title = d.title || d.siteTitle || d.companyName || '';\n  if (!host && !title) continue;\n\n  const emails = Array.isArray(d.emails) ? d.emails.filter(Boolean).slice(0, 3).join(', ') : (d.email || '');\n  const phones = Array.isArray(d.phones) ? d.phones.filter(Boolean).slice(0, 2).join(', ') : (d.phone || '');\n  const tech = Array.isArray(d.techSignals)\n    ? d.techSignals.map(t => (typeof t === 'string' ? t : t?.name)).filter(Boolean).slice(0, 5).join(', ')\n    : '';\n  const socialCount = Array.isArray(d.socialLinks)\n    ? d.socialLinks.length\n    : (d.socials && typeof d.socials === 'object' ? Object.keys(d.socials).length : 0);\n  const pagesCount = Array.isArray(d.pagesChecked) ? d.pagesChecked.length : 0;\n  const sectionsFound = [\n    d.pricingText ? 'pricing' : '',\n    d.aboutText ? 'about' : '',\n  ].filter(Boolean);\n\n  const parts = [`*${host || 'Domain'}*` + (title ? ` \u2014 ${title}` : '')];\n  if (emails) parts.push(`  \u2022 Emails: ${emails}`);\n  if (phones) parts.push(`  \u2022 Phones: ${phones}`);\n  if (tech) parts.push(`  \u2022 Tech signals: ${tech}`);\n  if (socialCount) parts.push(`  \u2022 Social links: ${socialCount}`);\n  if (pagesCount) {\n    const signals = sectionsFound.length ? ` (${sectionsFound.join(', ')})` : '';\n    parts.push(`  \u2022 Pages checked: ${pagesCount}${signals}`);\n  }\n  enriched.push(parts.join('\\n'));\n}\n\nif (!enriched.length && !errors.length) {\n  return [];\n}\n\nconst sections = enriched.slice(0, 10);\nif (enriched.length > 10) {\n  sections.push(`\u2026and ${enriched.length - 10} more domains.`);\n}\nif (errors.length) {\n  sections.push(`_Domain errors (${errors.length}):_\\n` + errors.slice(0, 5).join('\\n'));\n}\n\nconst text = sections.join('\\n\\n').slice(0, 3800);\nreturn [{ json: { count: enriched.length, errorCount: errors.length, summary: text } }];"
+      },
+      "id": "format-domains-4",
+      "name": "Format Domain Signals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Set Domain Parameters').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"Weekly B2B Domain Intelligence Snapshot (\" + $json.count + \" domains):\\n\\n\" + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "send-alert-5",
+      "name": "Alert by Slack API Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        290
+      ]
+    }
+  ],
+  "connections": {
+    "Monday 10 AM Start": {
+      "main": [
+        [
+          {
+            "node": "Set Domain Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Domain Parameters": {
+      "main": [
+        [
+          {
+            "node": "Post to B2B Site Intel API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to B2B Site Intel API": {
+      "main": [
+        [
+          {
+            "node": "Format Domain Signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Domain Signals": {
+      "main": [
+        [
+          {
+            "node": "Alert by Slack API Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

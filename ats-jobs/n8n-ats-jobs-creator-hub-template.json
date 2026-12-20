@@ -1,0 +1,230 @@
+{
+  "name": "Daily ATS Job Board Hiring Signals to Slack (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow helps recruiting, sales, and competitive intelligence teams monitor open roles across Greenhouse, Lever, and Ashby boards without maintaining brittle browser scrapers. Every weekday at 09:00, it loads your target boards from Set Board Parameters, calls the DataForge APIs ATS Job Board Extractor on Apify, separates board error records from valid jobs, groups matching roles by company with department and location details, and posts one compact summary to Slack. If no roles match and no board errors occur, the run stops quietly.\n\n### Setup\n1. Open **Post to ATS Jobs API**, choose **Generic Credential Type \u2192 Header Auth**, and add a credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. Open **Set Board Parameters** and enter comma-separated board slugs or public Greenhouse, Lever, or Ashby URLs in `companies`, an optional `keyword` filter, `maxJobsPerCompany` (1\u2013500), and your `slackWebhookUrl`.\n3. Test-run the workflow and verify the Slack message before activating.\n\n### Customization\nSet `keyword` (for example, `engineer`, `sales`, or `security`) to watch specific teams, or adjust the cron schedule to run weekly. Swap **Alert by Slack API Post** for Discord, Microsoft Teams, or Google Sheets. Note that repeated runs report all currently open matching jobs rather than only newly posted ones unless you deduplicate by `jobId`.",
+        "height": 600,
+        "width": 490
+      },
+      "id": "sticky-overview-1",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -340,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & board settings\nRuns Monday\u2013Friday at 09:00 and holds your editable company list, optional keyword filter, per-company cap, and Slack webhook placeholder.",
+        "height": 320,
+        "width": 470,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Sticky Note - Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        190,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Fetch & group open roles\nCalls the Apify ATS Jobs Actor via Header Auth, separates board errors from valid jobs, and groups matches by company.",
+        "height": 320,
+        "width": 470,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Sticky Note - Fetch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        710,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Send Slack digest\nPosts one summary message per run (up to 10 companies, 5 roles each). Stops quietly when nothing matches.",
+        "height": 320,
+        "width": 360,
+        "color": 7
+      },
+      "id": "sticky-sec-3",
+      "name": "Sticky Note - Alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1230,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Weekday 9 AM Start",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-companies",
+              "name": "companies",
+              "value": "stripe,https://boards.greenhouse.io/figma,https://jobs.ashbyhq.com/linear",
+              "type": "string"
+            },
+            {
+              "id": "cfg-keyword",
+              "name": "keyword",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg-max-jobs",
+              "name": "maxJobsPerCompany",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "cfg-slack-url",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE_ME/REPLACE_ME/REPLACE_ME",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "config-set-2",
+      "name": "Set Board Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/dataforge-apis~ats-jobs-extractor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ companies: String($('Set Board Parameters').first().json.companies || '').split(',').map(s => s.trim()).filter(Boolean), keyword: String($('Set Board Parameters').first().json.keyword || '').trim(), maxJobsPerCompany: Math.min(500, Math.max(1, Number($('Set Board Parameters').first().json.maxJobsPerCompany) || 20)) }) }}",
+        "options": {}
+      },
+      "id": "apify-ats-3",
+      "name": "Post to ATS Jobs API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const byCompany = {};\nconst errors = [];\nlet totalJobs = 0;\n\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  if (j.status === 'error' || j.errorMessage) {\n    errors.push(`\u2022 ${j.company || 'Board'}: ${j.errorMessage || 'fetch failed'}`);\n    continue;\n  }\n  if (!j.title) continue;\n  const company = j.company || 'Company';\n  const ats = j.ats || '';\n  const key = ats ? `${company} (${ats})` : company;\n  if (!byCompany[key]) byCompany[key] = [];\n\n  const dept = j.department ? ` [${j.department}]` : '';\n  const locParts = [j.location, j.workplaceType].filter(Boolean);\n  const loc = locParts.length ? ` \u00b7 ${locParts.join(', ')}` : '';\n  const link = j.jobUrl ? `\\n  ${j.jobUrl}` : '';\n  byCompany[key].push(`\u2022 ${j.title}${dept}${loc}${link}`);\n  totalJobs += 1;\n}\n\nif (!totalJobs && !errors.length) {\n  return [];\n}\n\nconst entries = Object.entries(byCompany);\nconst sections = entries.slice(0, 10).map(([label, roles]) => {\n  const preview = roles.slice(0, 5).join('\\n');\n  const extra = roles.length > 5 ? `\\n  \u2026and ${roles.length - 5} more.` : '';\n  return `*${label}* (${roles.length} matching)\\n${preview}${extra}`;\n});\n\nif (entries.length > 10) {\n  sections.push(`\u2026and ${entries.length - 10} more companies.`);\n}\nif (errors.length) {\n  sections.push(`_Board errors (${errors.length}):_\\n` + errors.slice(0, 5).join('\\n'));\n}\n\nconst text = sections.join('\\n\\n').slice(0, 3800);\nreturn [{ json: { count: totalJobs, errorCount: errors.length, summary: text } }];"
+      },
+      "id": "group-jobs-4",
+      "name": "Group Matching Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Set Board Parameters').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"ATS Hiring Signal Snapshot (\" + $json.count + \" roles):\\n\\n\" + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "send-alert-5",
+      "name": "Alert by Slack API Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        290
+      ]
+    }
+  ],
+  "connections": {
+    "Weekday 9 AM Start": {
+      "main": [
+        [
+          {
+            "node": "Set Board Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Board Parameters": {
+      "main": [
+        [
+          {
+            "node": "Post to ATS Jobs API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to ATS Jobs API": {
+      "main": [
+        [
+          {
+            "node": "Group Matching Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Group Matching Jobs": {
+      "main": [
+        [
+          {
+            "node": "Alert by Slack API Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

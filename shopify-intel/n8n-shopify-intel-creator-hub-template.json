@@ -1,0 +1,230 @@
+{
+  "name": "Weekly Shopify Competitor Product & Price Tracker to Slack (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow helps ecommerce, merchandising, and competitive intelligence teams track competitor Shopify product catalogs and pricing without brittle scrapers. Every Monday at 09:00, it loads your store URLs from Set Store Parameters, calls the DataForge APIs Shopify Store Intel Actor on Apify, separates store error records from valid products, groups matches by store, and posts one compact summary to Slack. If no products match and no store errors occur, the run stops quietly.\n\n### Setup\n1. Open **Post to Shopify Intel API**, choose **Generic Credential Type \u2192 Header Auth**, and add a credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. Open **Set Store Parameters** and enter comma-separated Shopify storefront URLs in `storeUrls`, an optional `keyword` filter, `maxProductsPerStore` (default 25), and your `slackWebhookUrl`.\n3. Test-run the workflow and verify the Slack message before activating.\n\n### Customization\nSet `keyword` to watch specific categories or collections, or change the cron schedule to run daily. Swap **Alert by Slack API Post** for Discord, Microsoft Teams, or Google Sheets to keep a rolling price history.",
+        "height": 600,
+        "width": 490
+      },
+      "id": "sticky-overview-1",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -340,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & store settings\nRuns Monday at 09:00 and holds your editable store URL list, optional keyword filter, per-store product cap, and Slack webhook placeholder.",
+        "height": 320,
+        "width": 470,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Sticky Note - Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        190,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Fetch & group products\nCalls the Apify Shopify Store Intel Actor via Header Auth, separates store errors from valid products, and groups matches by store.",
+        "height": 320,
+        "width": 470,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Sticky Note - Fetch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        710,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Send Slack digest\nPosts one summary message per run (up to 10 stores, 5 products each). Stops quietly when nothing matches.",
+        "height": 320,
+        "width": 360,
+        "color": 7
+      },
+      "id": "sticky-sec-3",
+      "name": "Sticky Note - Alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1230,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Monday 9 AM Start",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-store-urls",
+              "name": "storeUrls",
+              "value": "https://www.allbirds.com,https://www.brooklinen.com",
+              "type": "string"
+            },
+            {
+              "id": "cfg-keyword",
+              "name": "keyword",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg-max-products",
+              "name": "maxProductsPerStore",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "cfg-slack-url",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE_ME/REPLACE_ME/REPLACE_ME",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "config-set-2",
+      "name": "Set Store Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/dataforge-apis~shopify-store-intel/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ storeUrls: String($('Set Store Parameters').first().json.storeUrls || '').split(',').map(s => s.trim()).filter(Boolean), keyword: String($('Set Store Parameters').first().json.keyword || '').trim(), maxProductsPerStore: Math.max(1, Number($('Set Store Parameters').first().json.maxProductsPerStore) || 25) }) }}",
+        "options": {}
+      },
+      "id": "apify-shopify-3",
+      "name": "Post to Shopify Intel API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const byStore = {};\nconst errors = [];\nlet totalProducts = 0;\n\nfor (const item of $input.all()) {\n  const p = item.json || {};\n  if (p.status === 'error' || p.error || p.errorMessage) {\n    errors.push(`\u2022 ${p.storeDomain || p.storeUrl || p.store || p.domain || 'Store'}: ${p.errorMessage || p.error || 'fetch failed'}`);\n    continue;\n  }\n  if (!p.title) continue;\n  const store = p.storeDomain || p.storeUrl || p.store || p.vendor || 'Shopify Store';\n  if (!byStore[store]) byStore[store] = [];\n\n  const category = p.productType ? ` [${p.productType}]` : '';\n  const minP = p.priceMin ?? p.minPrice ?? p.price;\n  const maxP = p.priceMax ?? p.maxPrice;\n  const curr = p.currency ? `${p.currency} ` : '';\n  let priceText = '';\n  if (minP !== undefined && minP !== null && minP !== '') {\n    priceText = maxP !== undefined && maxP !== null && maxP !== '' && Number(maxP) !== Number(minP)\n      ? ` \u00b7 ${curr}${minP}\u2013${maxP}`\n      : ` \u00b7 ${curr}${minP}`;\n    if (p.compareAtPrice !== null && p.compareAtPrice !== undefined && Number(p.compareAtPrice) > Number(minP)) {\n      priceText += ` (was ${curr}${p.compareAtPrice})`;\n    }\n  }\n  const stock = p.available === false ? ' \u00b7 Out of stock' : '';\n  const productUrl = p.productUrl || p.url || '';\n  const link = productUrl ? `\\n  ${productUrl}` : '';\n  byStore[store].push(`\u2022 ${p.title}${category}${priceText}${stock}${link}`);\n  totalProducts += 1;\n}\n\nif (!totalProducts && !errors.length) {\n  return [];\n}\n\nconst entries = Object.entries(byStore);\nconst sections = entries.slice(0, 10).map(([store, list]) => {\n  const preview = list.slice(0, 5).join('\\n');\n  const extra = list.length > 5 ? `\\n  \u2026and ${list.length - 5} more.` : '';\n  return `*${store}* (${list.length} products)\\n${preview}${extra}`;\n});\n\nif (entries.length > 10) {\n  sections.push(`\u2026and ${entries.length - 10} more stores.`);\n}\nif (errors.length) {\n  sections.push(`_Store errors (${errors.length}):_\\n` + errors.slice(0, 5).join('\\n'));\n}\n\nconst text = sections.join('\\n\\n').slice(0, 3800);\nreturn [{ json: { count: totalProducts, errorCount: errors.length, summary: text } }];"
+      },
+      "id": "group-products-4",
+      "name": "Group Store Products",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Set Store Parameters').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"Weekly Shopify Competitor Snapshot (\" + $json.count + \" products):\\n\\n\" + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "send-alert-5",
+      "name": "Alert by Slack API Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        290
+      ]
+    }
+  ],
+  "connections": {
+    "Monday 9 AM Start": {
+      "main": [
+        [
+          {
+            "node": "Set Store Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Store Parameters": {
+      "main": [
+        [
+          {
+            "node": "Post to Shopify Intel API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to Shopify Intel API": {
+      "main": [
+        [
+          {
+            "node": "Group Store Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Group Store Products": {
+      "main": [
+        [
+          {
+            "node": "Alert by Slack API Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,242 @@
+{
+  "name": "Daily SEC EDGAR 10-K, 10-Q & 8-K Filing Alerts to Slack (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow helps equity analysts, quant researchers, and FinOps teams track new SEC EDGAR filings every weekday before market open without managing proxies or HTML parsers. A schedule trigger runs Monday–Friday at 08:00, reads your watchlist settings, calls the DataForge APIs SEC EDGAR Actor on Apify, keeps only filings within your lookback window, and posts a single formatted alert to Slack. If no filings match the window, the workflow stops quietly with no message.\n\n### Setup\n1. Open **Fetch SEC EDGAR Filings**, choose **Generic Credential Type → Header Auth**, and create a credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. Open **Configure Watchlist** and set comma-separated `tickers`, `formTypes`, `maxFilingsPerCompany`, `includeTextSnippet`, `lookbackDays`, and your `slackWebhookUrl`.\n3. Click **Test workflow** and verify the message arrives in Slack before activating.\n\n### Customization\nChange `lookbackDays` to `1` for strict daily alerts (or `3` on Mondays to cover weekend filings). Keep `formTypes` empty to track all SEC forms, or swap **Send Slack Alert** for Discord, Microsoft Teams, or Google Sheets. Repeated runs inside the same `lookbackDays` window can repost filings unless you narrow the window or track seen IDs.",
+        "height": 420,
+        "width": 440
+      },
+      "id": "sticky-overview-1",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -280,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & watchlist config\nRuns on a weekday schedule and holds your editable tickers, form types, lookback window, and Slack webhook placeholder.",
+        "height": 260,
+        "width": 480,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Sticky Note - Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Fetch & filter filings\nCalls the Apify SEC EDGAR Actor with Header Auth, filters by lookbackDays, and stops cleanly when no recent filings match.",
+        "height": 260,
+        "width": 480,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Sticky Note - Fetch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Send Slack alert\nPosts one summary message per run. Replace the placeholder webhook URL in Configure Watchlist before running.",
+        "height": 260,
+        "width": 280,
+        "color": 7
+      },
+      "id": "sticky-sec-3",
+      "name": "Sticky Note - Alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Weekday 8 AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-tickers",
+              "name": "tickers",
+              "value": "AAPL,MSFT,NVDA",
+              "type": "string"
+            },
+            {
+              "id": "cfg-form-types",
+              "name": "formTypes",
+              "value": "10-K,10-Q,8-K",
+              "type": "string"
+            },
+            {
+              "id": "cfg-max-filings",
+              "name": "maxFilingsPerCompany",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "cfg-include-text",
+              "name": "includeTextSnippet",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg-lookback",
+              "name": "lookbackDays",
+              "value": 7,
+              "type": "number"
+            },
+            {
+              "id": "cfg-slack-url",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE_ME/REPLACE_ME/REPLACE_ME",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "config-set-2",
+      "name": "Configure Watchlist",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/dataforge-apis~sec-edgar-filings-extractor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tickers: String($('Configure Watchlist').first().json.tickers || '').split(',').map(s => s.trim()).filter(Boolean), formTypes: String($('Configure Watchlist').first().json.formTypes || '').split(',').map(s => s.trim()).filter(Boolean), maxFilingsPerCompany: Number($('Configure Watchlist').first().json.maxFilingsPerCompany) || 5, includeTextSnippet: Boolean($('Configure Watchlist').first().json.includeTextSnippet) }) }}",
+        "options": {}
+      },
+      "id": "apify-sec-edgar-3",
+      "name": "Fetch SEC EDGAR Filings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configure Watchlist').first().json;\nconst lookbackDays = Number(cfg.lookbackDays) || 7;\nconst cutoff = Date.now() - lookbackDays * 24 * 60 * 60 * 1000;\n\nconst recent = [];\nconst errors = [];\n\nfor (const item of $input.all()) {\n  const f = item.json || {};\n  if (f.status === 'error' || f.error || f.errorMessage) {\n    const errMsg = f.errorMessage || (typeof f.error === 'string' ? f.error : '') || 'lookup failed';\n    errors.push(`• ${f.ticker || f.cik || 'Input'}: ${errMsg}`);\n    continue;\n  }\n  const rawDate = f.filingDate || f.filing_date || f.filedAt || '';\n  if (rawDate) {\n    const ts = Date.parse(rawDate);\n    if (!Number.isNaN(ts) && ts < cutoff) continue;\n  }\n  const ticker = f.ticker || f.cik || 'SEC';\n  const form = f.formType || f.form || 'Filing';\n  const url = f.documentUrl || f.filingUrl || '';\n  recent.push(`• *${ticker}* — ${form}${rawDate ? ` (${rawDate})` : ''}${url ? `\\n  ${url}` : ''}`);\n}\n\nif (!recent.length && !errors.length) {\n  return [];\n}\n\nconst parts = [];\nif (recent.length) {\n  parts.push(recent.slice(0, 15).join('\\n'));\n  if (recent.length > 15) parts.push(`…and ${recent.length - 15} more.`);\n}\nif (errors.length) {\n  parts.push(`_Errors (${errors.length}):_\\n` + errors.slice(0, 5).join('\\n'));\n}\n\nconst summary = parts.join('\\n\\n').slice(0, 3800);\nreturn [{ json: { count: recent.length, errorCount: errors.length, summary } }];"
+      },
+      "id": "filter-recent-4",
+      "name": "Filter Recent Filings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configure Watchlist').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"New SEC EDGAR Filings (\" + $json.count + \"):\\n\\n\" + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "send-alert-5",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        290
+      ]
+    }
+  ],
+  "connections": {
+    "Weekday 8 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Watchlist": {
+      "main": [
+        [
+          {
+            "node": "Fetch SEC EDGAR Filings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SEC EDGAR Filings": {
+      "main": [
+        [
+          {
+            "node": "Filter Recent Filings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Recent Filings": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

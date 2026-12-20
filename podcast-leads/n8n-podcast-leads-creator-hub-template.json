@@ -1,0 +1,242 @@
+{
+  "name": "Weekly Podcast Guest & RSS Outreach Leads to Slack (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow helps PR, founder marketing, and sponsorship teams discover niche podcasts and pull published RSS contact emails automatically. Every Monday at 11:00, it loads your search terms from Set Podcast Parameters, calls the DataForge APIs Podcast Leads Extractor Actor on Apify, separates feed errors from valid leads, and posts one compact digest to Slack. If no leads match and no errors occur, the run stops quietly.\n\n### Setup\n1. Open **Post to Podcast Leads API**, choose **Generic Credential Type \u2192 Header Auth**, and add a credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. Open **Set Podcast Parameters** and configure comma-separated `queries`, optional direct `rssUrls`, two-letter Apple storefront `country` code, `maxPodcastsPerQuery`, `requireEmail`, and your `slackWebhookUrl`.\n3. Test-run the workflow and verify the Slack message before activating.\n\n### Customization\nToggle `requireEmail` to `false` to include shows without a public contact email, or add direct feeds in `rssUrls`. Swap **Alert by Slack API Post** for Google Sheets, Airtable, or a CRM node to track guest outreach status.",
+        "height": 600,
+        "width": 490
+      },
+      "id": "sticky-overview-1",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -340,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & search settings\nRuns Monday at 11:00 and holds your search queries, optional RSS URLs, storefront country, email filter, and Slack webhook placeholder.",
+        "height": 320,
+        "width": 470,
+        "color": 7
+      },
+      "id": "sticky-sec-1",
+      "name": "Sticky Note - Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        190,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Fetch & format leads\nCalls the Apify Podcast Leads Actor via Header Auth, separates feed errors from valid shows, and formats contact emails and RSS links.",
+        "height": 320,
+        "width": 470,
+        "color": 7
+      },
+      "id": "sticky-sec-2",
+      "name": "Sticky Note - Fetch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        710,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Send Slack digest\nPosts one summary message per run (up to 15 leads). Stops quietly when nothing matches.",
+        "height": 320,
+        "width": 360,
+        "color": 7
+      },
+      "id": "sticky-sec-3",
+      "name": "Sticky Note - Alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1230,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 11 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Monday 11 AM Start",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-queries",
+              "name": "queries",
+              "value": "SaaS marketing,AI startups",
+              "type": "string"
+            },
+            {
+              "id": "cfg-rss-urls",
+              "name": "rssUrls",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cfg-country",
+              "name": "country",
+              "value": "US",
+              "type": "string"
+            },
+            {
+              "id": "cfg-max-podcasts",
+              "name": "maxPodcastsPerQuery",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "cfg-require-email",
+              "name": "requireEmail",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg-slack-url",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE_ME/REPLACE_ME/REPLACE_ME",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "config-set-2",
+      "name": "Set Podcast Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/dataforge-apis~podcast-leads-extractor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ queries: String($('Set Podcast Parameters').first().json.queries || '').split(',').map(s => s.trim()).filter(Boolean), rssUrls: String($('Set Podcast Parameters').first().json.rssUrls || '').split(',').map(s => s.trim()).filter(Boolean), country: (String($('Set Podcast Parameters').first().json.country || '').trim().toUpperCase() || 'US'), maxPodcastsPerQuery: Math.max(1, Number($('Set Podcast Parameters').first().json.maxPodcastsPerQuery) || 20), requireEmail: ($('Set Podcast Parameters').first().json.requireEmail === true || String($('Set Podcast Parameters').first().json.requireEmail).toLowerCase() === 'true') }) }}",
+        "options": {}
+      },
+      "id": "apify-podcast-3",
+      "name": "Post to Podcast Leads API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\nconst clean = (s) => String(s || '')\n  .replace(/&amp;/g, '&')\n  .replace(/&#39;|&apos;/g, \"'\")\n  .replace(/&quot;/g, '\"')\n  .trim();\n\nconst formatMonthYear = (ts) => {\n  if (!Number.isFinite(ts)) return '';\n  const d = new Date(ts);\n  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;\n};\n\nconst leads = [];\nconst errors = [];\n\nfor (const item of $input.all()) {\n  const p = item.json || {};\n  if (p.status === 'error' || p.error || p.errorMessage) {\n    errors.push(`\u2022 ${clean(p.title || p.podcastTitle || p.feedUrl || p.rssUrl || 'Feed')}: ${p.errorMessage || p.error || 'fetch failed'}`);\n    continue;\n  }\n  const title = clean(p.title || p.podcastTitle || p.name || 'Untitled podcast').replace(/\\*/g, '');\n  const host = clean(p.hostName || '');\n  const email = p.contactEmail || p.email || p.ownerEmail || (Array.isArray(p.emails) ? p.emails[0] : '') || '';\n  const feed = p.feedUrl || p.rssUrl || p.websiteUrl || p.url || '';\n  if (!email && !feed) continue;\n\n  const latestTs = p.latestEpisodeDate ? Date.parse(p.latestEpisodeDate) : NaN;\n  const meta = [];\n  if (host && host.toLowerCase() !== title.toLowerCase()) meta.push(host);\n  if (p.episodeCount !== undefined && p.episodeCount !== null && p.episodeCount !== '') {\n    const n = Number(p.episodeCount);\n    if (Number.isFinite(n)) meta.push(`${n} ${n === 1 ? 'ep' : 'eps'}`);\n  }\n  const lastDate = formatMonthYear(latestTs);\n  if (lastDate) meta.push(`last ${lastDate}`);\n\n  const metaPart = meta.length ? ` (${meta.join(' \u00b7 ')})` : '';\n  const emailPart = email ? ` \u2014 ${email}` : '';\n  const feedPart = feed ? `\\n  ${feed}` : '';\n  leads.push({\n    ts: Number.isFinite(latestTs) ? latestTs : 0,\n    line: `\u2022 *${title}*${metaPart}${emailPart}${feedPart}`,\n  });\n}\n\nif (!leads.length && !errors.length) {\n  return [];\n}\n\nleads.sort((a, b) => b.ts - a.ts);\n\nconst maxPreview = 15;\nconst sections = [];\nconst previewLines = [];\nlet used = 0;\nfor (const entry of leads.slice(0, maxPreview)) {\n  const addLen = entry.line.length + (previewLines.length ? 1 : 0);\n  if (previewLines.length && used + addLen > 3400) break;\n  previewLines.push(entry.line);\n  used += addLen;\n}\nif (previewLines.length) {\n  sections.push(previewLines.join('\\n'));\n}\nif (leads.length > previewLines.length) {\n  sections.push(`\u2026and ${leads.length - previewLines.length} more.`);\n}\nif (errors.length) {\n  sections.push(`_Feed errors (${errors.length}):_\\n` + errors.slice(0, 5).join('\\n'));\n}\n\nconst text = sections.join('\\n\\n').slice(0, 3800);\nreturn [{ json: { count: leads.length, errorCount: errors.length, summary: text } }];"
+      },
+      "id": "format-podcasts-4",
+      "name": "Format Podcast Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Set Podcast Parameters').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"Weekly Podcast Outreach Leads (\" + $json.count + \" found):\\n\\n\" + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "send-alert-5",
+      "name": "Alert by Slack API Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        290
+      ]
+    }
+  ],
+  "connections": {
+    "Monday 11 AM Start": {
+      "main": [
+        [
+          {
+            "node": "Set Podcast Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Podcast Parameters": {
+      "main": [
+        [
+          {
+            "node": "Post to Podcast Leads API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to Podcast Leads API": {
+      "main": [
+        [
+          {
+            "node": "Format Podcast Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Podcast Leads": {
+      "main": [
+        [
+          {
+            "node": "Alert by Slack API Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

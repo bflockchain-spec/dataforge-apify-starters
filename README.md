@@ -20,17 +20,24 @@ export APIFY_TOKEN="your_apify_api_token"
 python sec-edgar/run_sec_edgar.py
 ```
 
-## Quickstart (n8n)
+## Quickstart (n8n — Recommended 9-Node Templates)
 
-1. Open your n8n workspace and click **Workflows -> Import from File**.
-2. Select `sec-edgar/n8n-sec-edgar-daily-alert.json`.
-3. Replace `YOUR_APIFY_API_TOKEN` in the **Fetch SEC EDGAR Filings** node and add your Slack/Discord/Teams webhook URL.
-4. Click **Test Workflow**, then toggle **Active**.
+Each `*-creator-hub-template.json` file includes sticky-note documentation, Apify Header Auth, `/v2/actors/` endpoints, per-item error reporting, silent empty runs, and `JSON.stringify`-safe Slack webhook payloads.
 
-## Included Starters & n8n Templates
+1. Open your n8n workspace and click **Workflows → Import from File**.
+2. Select any `*-creator-hub-template.json` file listed below.
+3. Open the Apify HTTP Request node, choose **Generic Credential Type → Header Auth**, and create a credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.
+4. Open the **Set / Configure Parameters** node and replace `https://hooks.slack.com/services/REPLACE_ME/REPLACE_ME/REPLACE_ME` with your Slack incoming webhook URL.
+5. Click **Execute workflow** to verify the Slack alert, then toggle **Active**.
 
-- **SEC EDGAR Filings:** `sec-edgar/run_sec_edgar.py` & `sec-edgar/n8n-sec-edgar-daily-alert.json`
-- **Shopify Store Intel:** `shopify-intel/run_shopify_intel.py` & `shopify-intel/n8n-shopify-competitor-tracker.json`
-- **ATS Job Board Extractor:** `ats-jobs/run_ats_jobs.py` & `ats-jobs/n8n-ats-hiring-signals.json`
-- **B2B Website Intelligence:** `b2b-site-intel/run_b2b_site_intel.py` & `b2b-site-intel/n8n-b2b-domain-enrichment.json`
-- **Podcast Lead & RSS Contact:** `podcast-leads/run_podcast_leads.py` & `podcast-leads/n8n-podcast-outreach-leads.json`
+## Included Starters & Templates
+
+| Workflow | Python Starter | Recommended n8n Template (9-node) | Legacy Minimal Template (4-node) |
+| :--- | :--- | :--- | :--- |
+| **SEC EDGAR Filings** | `sec-edgar/run_sec_edgar.py` | `sec-edgar/n8n-sec-edgar-creator-hub-template.json` | `sec-edgar/n8n-sec-edgar-daily-alert.json` |
+| **Shopify Store Intel** | `shopify-intel/run_shopify_intel.py` | `shopify-intel/n8n-shopify-intel-creator-hub-template.json` | `shopify-intel/n8n-shopify-competitor-tracker.json` |
+| **ATS Job Board Extractor** | `ats-jobs/run_ats_jobs.py` | `ats-jobs/n8n-ats-jobs-creator-hub-template.json` | `ats-jobs/n8n-ats-hiring-signals.json` |
+| **B2B Website Intelligence** | `b2b-site-intel/run_b2b_site_intel.py` | `b2b-site-intel/n8n-b2b-site-intel-creator-hub-template.json` | `b2b-site-intel/n8n-b2b-domain-enrichment.json` |
+| **Podcast Lead & RSS Contact** | `podcast-leads/run_podcast_leads.py` | `podcast-leads/n8n-podcast-leads-creator-hub-template.json` | `podcast-leads/n8n-podcast-outreach-leads.json` |
+
+*Legacy 4-node templates are kept for backward compatibility only; new setups should use the 9-node templates (and regenerate Shopify, B2B, and Podcast templates via `python3 generate_creator_hub_templates.py`).*
