@@ -1,0 +1,122 @@
+{
+  "name": "Daily SEC EDGAR 10-K / 10-Q / 8-K Filing Alerts (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Weekday 8 AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/dataforge-apis~sec-edgar-filings-extractor/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "YOUR_APIFY_API_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"tickers\": [\n    \"AAPL\",\n    \"MSFT\",\n    \"NVDA\"\n  ],\n  \"formTypes\": [\n    \"10-K\",\n    \"10-Q\",\n    \"8-K\"\n  ],\n  \"maxFilingsPerCompany\": 5,\n  \"includeTextSnippet\": true\n}",
+        "options": {}
+      },
+      "id": "apify-sec-edgar-2",
+      "name": "Fetch SEC EDGAR Filings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep filings from the last 7 days (change 7 to 1 for strict daily alerts)\nconst lookbackDays = 7;\nconst cutoff = Date.now() - lookbackDays * 24 * 60 * 60 * 1000;\n\nreturn items.filter(item => {\n  const rawDate = item.json.filingDate || item.json.filing_date || item.json.filedAt;\n  if (!rawDate) return true;\n  const ts = Date.parse(rawDate);\n  return Number.isNaN(ts) || ts >= cutoff;\n});"
+      },
+      "id": "filter-recent-3",
+      "name": "Filter Recent Filings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"New SEC Filing: {{ $json.ticker || $json.cik }} \u2014 {{ $json.formType || $json.form }} ({{ $json.filingDate || '' }})\\n{{ $json.documentUrl || $json.filingUrl || '' }}\"\n}",
+        "options": {}
+      },
+      "id": "send-alert-4",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Weekday 8 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch SEC EDGAR Filings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SEC EDGAR Filings": {
+      "main": [
+        [
+          {
+            "node": "Filter Recent Filings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Recent Filings": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
