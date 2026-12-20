@@ -33,3 +33,4 @@ python sec-edgar/run_sec_edgar.py
 - **Shopify Store Intel:** `shopify-intel/run_shopify_intel.py` & `shopify-intel/n8n-shopify-competitor-tracker.json`
 - **ATS Job Board Extractor:** `ats-jobs/run_ats_jobs.py` & `ats-jobs/n8n-ats-hiring-signals.json`
 - **B2B Website Intelligence:** `b2b-site-intel/run_b2b_site_intel.py` & `b2b-site-intel/n8n-b2b-domain-enrichment.json`
+- **Podcast Lead & RSS Contact:** `podcast-leads/run_podcast_leads.py` & `podcast-leads/n8n-podcast-outreach-leads.json`

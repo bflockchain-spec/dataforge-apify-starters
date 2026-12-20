@@ -1,0 +1,122 @@
+{
+  "name": "Weekly Podcast Guest & RSS Outreach Lead List Builder (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 11 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Monday 11 AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/dataforge-apis~podcast-leads-extractor/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_API_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"queries\": [\n    \"SaaS marketing\",\n    \"AI startups\"\n  ],\n  \"rssUrls\": [],\n  \"country\": \"US\",\n  \"maxPodcastsPerQuery\": 20,\n  \"requireEmail\": true\n}",
+        "options": {}
+      },
+      "id": "apify-podcast-2",
+      "name": "Fetch Podcast Leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format discovered podcasts and contact emails into a Slack digest\nconst rows = $input.all();\nconst lines = [];\nfor (const item of rows) {\n  const p = item.json || {};\n  if (p.error) continue;\n  const title = p.title || p.podcastTitle || p.name || 'Untitled podcast';\n  const email = p.email || p.contactEmail || p.ownerEmail || (Array.isArray(p.emails) ? p.emails[0] : '') || '';\n  const feed = p.rssUrl || p.feedUrl || p.url || '';\n  if (!email && !feed) continue;\n  const emailPart = email ? ` \u2014 ${email}` : '';\n  const feedPart = feed ? ` (${feed})` : '';\n  lines.push(`\u2022 *${title}*${emailPart}${feedPart}`);\n}\nconst preview = lines.slice(0, 15).join('\\n');\nconst extra = lines.length > 15 ? `\\n\u2026and ${lines.length - 15} more.` : '';\nreturn [{ json: { count: lines.length, summary: (preview + extra) || 'No podcast leads found.' } }];"
+      },
+      "id": "format-digest-3",
+      "name": "Build Outreach Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/YOUR/WEBHOOK/URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"Weekly Podcast Outreach Leads (\" + $json.count + \" found):\\n\\n\" + $json.summary }) }}",
+        "options": {}
+      },
+      "id": "send-alert-4",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Monday 11 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Podcast Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Podcast Leads": {
+      "main": [
+        [
+          {
+            "node": "Build Outreach Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Outreach Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
